@@ -1,17 +1,31 @@
 # mango-mods
 
-**給長時間 session 用的 Claude Code mod：一眼看出回覆停在哪，context 滿之前先交接。**
+**Claude Code mod：每則提問都順便練英文，一眼看出回覆停在哪，context 滿之前先交接。**
 
-Claude Code 的 session 跑得越久，有兩件事越麻煩。回覆越寫越長，你要的東西（成功沒有、Claude 要你做什麼）埋在中間。context 也會滿：自動壓縮把對話擠成一段你看不到的摘要，你在意的細節可能就此消失。這兩個 mod 各處理一件：
+eng-coach 把你打的提問變成英文練習：每則提問送出後，提示框上方的小框給這個問題的自然英文說法（英文提問則給改過的句子），收藏的會按間隔排回來複習。
+
+Claude Code 的 session 跑得越久，有兩件事越麻煩。回覆越寫越長，你要的東西（成功沒有、Claude 要你做什麼）埋在中間。context 也會滿：自動壓縮把對話擠成一段你看不到的摘要，你在意的細節可能就此消失。sitrep 和 ctx-relay 各處理一件：
 
 | plugin | 用途 |
 |---|---|
+| [eng-coach](eng-coach/README.zh-TW.md) | 每則提問送出後，提示框上方一個小框：中文提問給英文說法，英文提問給改過的句子，附一個重點和一句原因。按 `☆` 收藏，1、3、7、14 天後排回來複習；`/eng review` 做回想練習。用另一次 `haiku` 呼叫產生，主對話看不到 |
 | [sitrep](sitrep/README.zh-TW.md) | 每則長回覆下方一個結論框：狀態、一句結論、你要做的事、可收合的段落（變更、驗證）、等你回答的題目；提示框上方一列可用鍵盤選答。框裡每個字都是回覆原句：小模型只挑行號 |
 | [ctx-relay](ctx-relay/README.zh-TW.md) | context 滿之前寫一份你看得懂的交接檔、`/clear`、在新對話接續。band 只在交接時出現。不需要其他 skill 或 hook |
 
 mod 是用 JS/TS function hooks 寫成的 Claude Code plugin：可以在提示框上方畫一行 band、在對話旁開 pane、對 session 事件做反應。這個 repo 是 plugin marketplace，結構和官方 [claude-code-playground/claude-code/mods](https://github.com/anthropics/claude-code-playground/tree/main/claude-code/mods) 一樣，每個 plugin 一個目錄。
 
 > English: [README.md](README.md)。各 plugin 的中文說明在該目錄的 `README.zh-TW.md`。sitrep 的標籤預設英文（`language` 設定可換成繁體中文）；ctx-relay 的 band 和指令是英文。模型寫的內容跟著對話語言走。
+
+## eng-coach
+
+```
+你打：這個 hook 為什麼在 -p 模式下不會觸發？
++----------------------------------------------------------+
+| > [EN] Why doesn't this hook fire in -p mode?      ☆ ×   |
++----------------------------------------------------------+
+```
+
+每則符合條件的提問（6 個漢字以上或 4 個英文字以上、不是程式碼或 log）送給 `haiku` 一次，不帶對話歷史。點 `▸` 展開重點和原因，點 `☆` 收藏排進間隔複習，有收藏到期時每天用 toast 提醒一次。提示和你的原句只存在這台機器。細節見 [eng-coach/README.zh-TW.md](eng-coach/README.zh-TW.md)。
 
 ## sitrep
 
@@ -39,7 +53,7 @@ mod 是用 JS/TS function hooks 寫成的 Claude Code plugin：可以在提示�
 
 ## 需求
 
-- Claude Code 2.1.289 以上，測到 2.1.296。mods API 還在 early access，Claude Code 改版後可能要跟著改。
+- Claude Code 2.1.289 以上，測到 2.1.296（eng-coach 在 2.1.339 測過）。mods API 還在 early access，Claude Code 改版後可能要跟著改。
 - 不用另外開旗標或改設定：mod 裝好就預設啟用。
 - PATH 上要有 `bash` 和 `git`。
 - ctx-relay 的圖示需要 Nerd Font（3.0 以上），例如把 Symbols Nerd Font 設成備用字型；沒有的話會顯示成方塊。
@@ -48,6 +62,7 @@ mod 是用 JS/TS function hooks 寫成的 Claude Code plugin：可以在提示�
 
 ```bash
 claude plugin marketplace add mangow314/mango-mods
+claude plugin install eng-coach@mango-mods
 claude plugin install sitrep@mango-mods
 claude plugin install ctx-relay@mango-mods
 ```
@@ -56,6 +71,7 @@ claude plugin install ctx-relay@mango-mods
 
 ## 費用與隱私
 
+- eng-coach 每則符合條件的提問送給 `haiku` 一次（估計每次輸入 300 到 500 token），提示和你的原句存在這台機器的 mod 儲存裡；`/eng clear` 可清掉。
 - sitrep 每則長回覆（800 字以上或有 2 個以上標題）送給 `haiku` 一次，只拿行號。
 - ctx-relay 寫交接檔時發一次 fork 請求，大約等於一輪沒命中快取的花費。
 - 兩種請求都走你自己的 Claude Code 帳號，跟一般對話一樣；mod 不會把資料送到別的地方。ctx-relay 會跑 `git` 指令，交接檔寫在 `.git/harness/`（在 `.git` 裡，不會被 commit）；不在 git 裡時寫在 `~/.claude/harness/`。
@@ -64,6 +80,7 @@ claude plugin install ctx-relay@mango-mods
 ## 移除
 
 ```bash
+claude plugin uninstall eng-coach@mango-mods
 claude plugin uninstall sitrep@mango-mods
 claude plugin uninstall ctx-relay@mango-mods
 claude plugin marketplace remove mango-mods

@@ -1,0 +1,11 @@
+{
+  "name": "eng-coach",
+  "version": "0.1.0",
+  "description": "After each question you type, a line above the prompt: how to say your Chinese question in English, or your English question rewritten, with one point and one reason. A separate haiku call writes it; the main conversation never sees it. Star the ones worth keeping for spaced review (/eng review).",
+  "author": {
+    "name": "Mango"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/mangow314/mango-mods/tree/master/eng-coach",
+  "repository": "https://github.com/mangow314/mango-mods"
+}

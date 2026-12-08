@@ -1,16 +1,21 @@
 # mango-mods
 
-**Claude Code mods for long sessions: see where a reply landed, and hand off
-before the context fills up.**
+**Claude Code mods: practise English with every question you type, see where
+a reply landed, and hand off before the context fills up.**
+
+eng-coach turns the questions you type into English practice: after each one,
+a frame above the prompt shows it in natural English (or your English
+rewritten), and the ones you star come back for spaced review.
 
 Two things get harder the longer a Claude Code session runs. Replies grow
 long, and the part you need (did it work, what does Claude want from you) is
 buried in the middle. And the context fills up: auto-compact then squeezes
 the conversation into a summary you never see, and details you cared about
-can vanish. These two mods take on one problem each:
+can vanish. sitrep and ctx-relay take on one problem each:
 
 | Plugin | What it does |
 | --- | --- |
+| [eng-coach](eng-coach/README.md) | After each question you type, a frame above the prompt: your Chinese question in English, or your English question rewritten, with one point and one reason. Star a hint to review it after 1, 3, 7 and 14 days; `/eng review` runs the recall practice. A separate `haiku` call writes it; the main conversation never sees it |
 | [sitrep](sitrep/README.md) | Under each long reply, a box with the status, a one-line outcome, what you have to do, collapsed sections (changes, checks) and the questions waiting on you; one row above the prompt answers them from the keyboard. Every word in the box is the reply's own: a small model only picks line numbers |
 | [ctx-relay](ctx-relay/README.md) | Before the context fills up it writes a handoff file you can read, runs `/clear`, and resumes in the new conversation. Its band appears only during a handoff. Needs no other skill or hook |
 
@@ -26,6 +31,21 @@ one directory per plugin.
 > setting switches them to Traditional Chinese); ctx-relay's band and commands
 > are English. What the model writes follows the language of your
 > conversation.
+
+## eng-coach
+
+```
+you:  這個 hook 為什麼在 -p 模式下不會觸發？
++----------------------------------------------------------+
+| > [EN] Why doesn't this hook fire in -p mode?      ☆ ×   |
++----------------------------------------------------------+
+```
+
+Every eligible question (6+ CJK characters or 4+ English words, not code or
+logs) goes to `haiku` once, with no conversation history. `▸` opens the point
+and the reason, `☆` stars the hint for spaced review, and once a day a toast
+says when starred hints are due. Hints and your original prompts are kept
+only on this machine. Details: [eng-coach/README.md](eng-coach/README.md).
 
 ## sitrep
 
@@ -66,7 +86,8 @@ were made is in [docs/demo/](docs/demo/).
 
 ## Requirements
 
-- Claude Code 2.1.289 or later; tested up to 2.1.296. The mods API is in
+- Claude Code 2.1.289 or later; tested up to 2.1.296 (eng-coach: tested on
+  2.1.339). The mods API is in
   early access, so a Claude Code release may break these mods.
 - No flag or setting to turn on: an installed mod is enabled by default.
 - `bash` and `git` on PATH.
@@ -77,6 +98,7 @@ were made is in [docs/demo/](docs/demo/).
 
 ```bash
 claude plugin marketplace add mangow314/mango-mods
+claude plugin install eng-coach@mango-mods
 claude plugin install sitrep@mango-mods
 claude plugin install ctx-relay@mango-mods
 ```
@@ -86,6 +108,9 @@ in `/config`.
 
 ## Cost and privacy
 
+- eng-coach sends each eligible question to `haiku` once (estimated 300 to
+  500 input tokens a call) and keeps hints and your original prompts in its
+  store on this machine; `/eng clear` deletes them.
 - sitrep sends each long reply (800+ characters or 2+ headings) to `haiku`
   once, for line numbers.
 - ctx-relay writes a handoff file with one forked request, which costs about
@@ -100,6 +125,7 @@ in `/config`.
 ## Uninstall
 
 ```bash
+claude plugin uninstall eng-coach@mango-mods
 claude plugin uninstall sitrep@mango-mods
 claude plugin uninstall ctx-relay@mango-mods
 claude plugin marketplace remove mango-mods
