@@ -92,8 +92,9 @@ Extra requirement: `ffmpeg`.
 
 ## Concept animations (eng-coach-loop.svg, ctx-relay-loop.svg, sitrep-excerpt.svg)
 
-Hand-written SVGs with CSS keyframes, each a 14-second loop on a dark card so it
-reads on both GitHub themes; `aria-label` describes each and
+Hand-written SVGs with CSS keyframes, each a loop on a dark card so it reads
+on both GitHub themes (14 seconds; eng-coach-loop.svg 24, so each caption
+stays 4 to 5 seconds); `aria-label` describes each and
 `prefers-reduced-motion` shows a still frame. To check a change, render it
 paused at a few points of the loop in headless Chrome: wrap the SVG in an HTML
 page with `.t { animation-play-state: paused; animation-delay: -<seconds>s }`
@@ -106,4 +107,5 @@ which cannot start there):
 `~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
 --no-sandbox --disable-gpu --hide-scrollbars --window-size=900,380
 --screenshot=out.png file://…/page.html`. eng-coach-loop.svg was checked this
-way at 1, 4, 6.5, 9 and 12 seconds, one frame for each step.
+way near the start and the end of each caption: 0.5, 3.6, 4.5, 8.6, 9.5,
+13.6, 14.8, 18.6, 19.5 and 23.2 seconds.
