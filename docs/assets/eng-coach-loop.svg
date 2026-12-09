@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-label="eng-coach loop: you send a question in Chinese and Claude starts answering; a separate haiku call gets only that question and a fixed set of rules, no conversation history; while Claude is still answering, a hint marked by a blue line on its left shows above the prompt with the English sentence, a star button and a close button; starring it schedules spaced review after 1, 3, 7 and 14 days; /eng review shows your original question and asks you to say it in English. Loops every 14 seconds.">
+  <!-- 14 秒一輪：0–1.5 送出提問、1.5–5 另一次 haiku 呼叫、5–7.5 提示在 Claude 回答中出現、7.5–10.5 收藏與間隔、10.5–13.5 回想練習、13.5–14 淡出重來 -->
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .t { animation-duration: 14s; animation-iteration-count: infinite; animation-timing-function: linear; }
+    .dim { fill: #8b949e; font-size: 12px; }
+    .txt { fill: #c9d1d9; font-size: 13px; }
+    .head { fill: #e6edf3; font-size: 13px; font-weight: 700; }
+    .bold { fill: #e6edf3; font-size: 13px; font-weight: 700; }
+    .user { fill: #30363d; }
+    .bot { fill: #21262d; }
+    .accent { fill: #58a6ff; }
+
+    .u { animation-name: u; } @keyframes u { 0%,3.57% { opacity: 0 } 5.36%,73.21% { opacity: 1 } 75%,100% { opacity: 0 } }
+    .b1 { animation-name: b1; } @keyframes b1 { 0%,10.71% { opacity: 0 } 12.5%,73.21% { opacity: 1 } 75%,100% { opacity: 0 } }
+    .b2 { animation-name: b2; } @keyframes b2 { 0%,25% { opacity: 0 } 26.79%,73.21% { opacity: 1 } 75%,100% { opacity: 0 } }
+    .b3 { animation-name: b3; } @keyframes b3 { 0%,42.86% { opacity: 0 } 44.64%,73.21% { opacity: 1 } 75%,100% { opacity: 0 } }
+    .b4 { animation-name: b4; } @keyframes b4 { 0%,60.71% { opacity: 0 } 62.5%,73.21% { opacity: 1 } 75%,100% { opacity: 0 } }
+    .work { animation-name: work; } @keyframes work { 0%,10.71% { opacity: 0 } 12.5%,73.21% { opacity: 1 } 75%,100% { opacity: 0 } }
+    .hk { animation-name: hk; } @keyframes hk { 0%,10.71% { opacity: 0 } 12.5%,55.36% { opacity: 1 } 57.14%,100% { opacity: 0 } }
+    .a1 { animation-name: a1; } @keyframes a1 { 0%,12.5% { opacity: 0 } 14.29%,55.36% { opacity: 1 } 57.14%,100% { opacity: 0 } }
+    .ho { animation-name: ho; } @keyframes ho { 0%,25% { opacity: 0 } 26.79%,55.36% { opacity: 1 } 57.14%,100% { opacity: 0 } }
+    .a2 { animation-name: a2; } @keyframes a2 { 0%,32.14% { opacity: 0 } 33.93%,55.36% { opacity: 1 } 57.14%,100% { opacity: 0 } }
+    .hint { animation-name: hint; } @keyframes hint { 0%,35.71% { opacity: 0 } 37.5%,75% { opacity: 1 } 76.79%,100% { opacity: 0 } }
+    .s0 { animation-name: s0; } @keyframes s0 { 0%,35.71% { opacity: 0 } 37.5%,53.57% { opacity: 1 } 55.36%,100% { opacity: 0 } }
+    .s1 { animation-name: s1; } @keyframes s1 { 0%,53.57% { opacity: 0 } 55.36%,75% { opacity: 1 } 76.79%,100% { opacity: 0 } }
+    .sch { animation-name: sch; } @keyframes sch { 0%,55.36% { opacity: 0 } 57.14%,96.43% { opacity: 1 } 98.21%,100% { opacity: 0 } }
+    .rev { animation-name: rev; } @keyframes rev { 0%,75% { opacity: 0 } 76.79%,96.43% { opacity: 1 } 98.21%,100% { opacity: 0 } }
+    .c1 { animation-name: c1; } @keyframes c1 { 0%,10.71% { opacity: 1 } 12.5%,100% { opacity: 0 } }
+    .c2 { animation-name: c2; } @keyframes c2 { 0%,10.71% { opacity: 0 } 12.5%,35.71% { opacity: 1 } 37.5%,100% { opacity: 0 } }
+    .c3 { animation-name: c3; } @keyframes c3 { 0%,35.71% { opacity: 0 } 37.5%,53.57% { opacity: 1 } 55.36%,100% { opacity: 0 } }
+    .c4 { animation-name: c4; } @keyframes c4 { 0%,53.57% { opacity: 0 } 55.36%,75% { opacity: 1 } 76.79%,100% { opacity: 0 } }
+    .c5 { animation-name: c5; } @keyframes c5 { 0%,75% { opacity: 0 } 76.79%,96.43% { opacity: 1 } 98.21%,100% { opacity: 0 } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .t { animation: none; }
+      .c1, .c2, .c4, .c5, .s1, .sch, .rev { opacity: 0; }
+    }
+  </style>
+
+  <rect x="0.5" y="0.5" width="899" height="379" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <!-- Claude Code：對話、提示列、提示框 -->
+  <rect x="24" y="24" width="560" height="290" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="40" y="46" class="dim">Claude Code</text>
+  <g class="t u">
+    <rect x="40" y="58" width="520" height="22" rx="4" fill="#30363d"/>
+    <text x="52" y="73" class="txt">you: 這個 hook 為什麼在 -p 模式下不會觸發？</text>
+  </g>
+  <rect class="t b1 bot" x="60" y="92" width="440" height="14" rx="4"/>
+  <rect class="t b2 bot" x="60" y="116" width="380" height="14" rx="4"/>
+  <rect class="t b3 bot" x="60" y="140" width="460" height="14" rx="4"/>
+  <rect class="t b4 bot" x="60" y="164" width="300" height="14" rx="4"/>
+  <text class="t work dim" x="40" y="200">Claude is still answering…</text>
+
+  <line x1="24" y1="214" x2="584" y2="214" stroke="#30363d"/>
+
+  <!-- 提示：左邊一條藍色直線，沒有外框 -->
+  <g class="t hint">
+    <rect x="40" y="226" width="4" height="20" class="accent"/>
+    <text x="52" y="241" class="txt">▸</text>
+    <rect x="66" y="228" width="36" height="17" rx="2" class="accent"/>
+    <text x="84" y="241" text-anchor="middle" font-size="12" font-weight="700" fill="#0d1117">EN</text>
+    <text x="110" y="241" class="bold">Why doesn't this hook fire in -p mode?</text>
+    <text x="568" y="241" text-anchor="end" class="txt">×</text>
+  </g>
+  <text class="t s0 txt" x="540" y="241" text-anchor="end">☆</text>
+  <text class="t s1 txt" x="540" y="241" text-anchor="end" style="fill:#58a6ff">★</text>
+
+  <!-- 回想練習：只給原句 -->
+  <g class="t rev">
+    <rect x="40" y="226" width="4" height="40" class="accent"/>
+    <rect x="52" y="228" width="92" height="17" rx="2" class="accent"/>
+    <text x="98" y="241" text-anchor="middle" font-size="12" font-weight="700" fill="#0d1117">Review 1/5</text>
+    <text x="568" y="241" text-anchor="end" class="dim">In English?</text>
+    <text x="152" y="241" class="bold">這個 hook 為什麼在 -p 模式下不會觸發？</text>
+    <text x="52" y="261" class="txt">you:</text>
+    <text x="92" y="261" class="dim">type how you would say it, Enter</text>
+  </g>
+
+  <rect x="40" y="276" width="528" height="26" rx="4" fill="none" stroke="#30363d"/>
+  <text x="52" y="294" class="dim">&gt;</text>
+
+  <!-- 另一次 haiku 呼叫 -->
+  <g class="t hk">
+    <rect x="604" y="24" width="272" height="290" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="620" y="46" class="dim">a separate haiku call</text>
+    <text x="620" y="78" class="head">in</text>
+    <text x="620" y="98" class="txt">this question</text>
+    <text x="620" y="116" class="txt">+ a fixed set of rules</text>
+    <text x="620" y="134" class="dim">no conversation history</text>
+  </g>
+  <g class="t ho">
+    <text x="620" y="170" class="head">out</text>
+    <text x="620" y="190" class="txt">one sentence,</text>
+    <text x="620" y="208" class="txt">one point, one reason</text>
+  </g>
+  <g class="t a1">
+    <path d="M562 69 L 596 69" stroke="#58a6ff" stroke-width="2" fill="none"/>
+    <path d="M604 69 l -8 -5 v 10 z" fill="#58a6ff"/>
+  </g>
+  <g class="t a2">
+    <path d="M602 190 C 590 190, 592 236, 584 236" stroke="#58a6ff" stroke-width="2" fill="none"/>
+    <path d="M576 236 l 8 -5 v 10 z" fill="#58a6ff"/>
+  </g>
+
+  <!-- 收藏後的間隔複習 -->
+  <g class="t sch">
+    <rect x="604" y="24" width="272" height="290" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="620" y="46" class="dim">spaced review</text>
+    <text x="620" y="78" class="head">★ starred</text>
+    <text x="620" y="98" class="txt">due 1 day later</text>
+    <text x="620" y="134" class="head">/eng review</text>
+    <text x="620" y="154" class="txt">y I had it: next step</text>
+    <text x="620" y="174" class="accent" font-size="13">1 → 3 → 7 → 14 days</text>
+    <text x="620" y="194" class="txt">n Missed: back to 1 day</text>
+  </g>
+
+  <!-- 步驟說明 -->
+  <text class="t c1 txt" x="24" y="350">1 · You send a question; Claude starts answering</text>
+  <text class="t c2 txt" x="24" y="350">2 · A separate haiku call gets only that question, no history</text>
+  <text class="t c3 txt" x="24" y="350">3 · The hint shows above the prompt while Claude is still answering</text>
+  <text class="t c4 txt" x="24" y="350">4 · ☆ stars it for spaced review: 1, 3, 7, 14 days</text>
+  <text class="t c5 txt" x="24" y="350">5 · /eng review: recall it from your original question</text>
+</svg>

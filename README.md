@@ -1,23 +1,17 @@
 # mango-mods
 
-**Claude Code mods: practise English with every question you type, see where
-a reply landed, and hand off before the context fills up.**
+**A Claude Code mod for picking up English while you work.**
 
-eng-coach turns the questions you type into English practice: after each one,
-a frame above the prompt shows it in natural English (or your English
-rewritten), and the ones you star come back for spaced review.
-
-Two things get harder the longer a Claude Code session runs. Replies grow
-long, and the part you need (did it work, what does Claude want from you) is
-buried in the middle. And the context fills up: auto-compact then squeezes
-the conversation into a summary you never see, and details you cared about
-can vanish. sitrep and ctx-relay take on one problem each:
+eng-coach turns the questions you type into English practice. After each
+question, a hint shows above the prompt, marked by a blue line on its left:
+for a question you asked in Chinese, how to ask it in English; for one you
+asked in English, the sentence rewritten. Each comes with one point and one
+reason. Star the ones worth keeping (`☆`) and practise recalling them on a spaced
+schedule. The main conversation never sees these hints.
 
 | Plugin | What it does |
 | --- | --- |
-| [eng-coach](eng-coach/README.md) | After each question you type, a frame above the prompt: your Chinese question in English, or your English question rewritten, with one point and one reason. Star a hint to review it after 1, 3, 7 and 14 days; `/eng review` runs the recall practice. A separate `haiku` call writes it; the main conversation never sees it |
-| [sitrep](sitrep/README.md) | Under each long reply, a box with the status, a one-line outcome, what you have to do, collapsed sections (changes, checks) and the questions waiting on you; one row above the prompt answers them from the keyboard. Every word in the box is the reply's own: a small model only picks line numbers |
-| [ctx-relay](ctx-relay/README.md) | Before the context fills up it writes a handoff file you can read, runs `/clear`, and resumes in the new conversation. Its band appears only during a handoff. Needs no other skill or hook |
+| [eng-coach](eng-coach/README.md) | After each question you type, a line above the prompt: how to say your Chinese question in English, or your English question rewritten, with one point and one reason. A separate `haiku` call writes it; the main conversation never sees it. Star the ones worth keeping for spaced review (`/eng review`) |
 
 A mod is a Claude Code plugin written as JS/TS function hooks: it can draw a
 band above the prompt, open a pane beside the conversation, and react to
@@ -26,114 +20,96 @@ official
 [claude-code-playground/claude-code/mods](https://github.com/anthropics/claude-code-playground/tree/main/claude-code/mods):
 one directory per plugin.
 
-> 繁體中文版：[README.zh-TW.md](README.zh-TW.md); each plugin's README also has
-> a `README.zh-TW.md`. sitrep's labels are English by default (its `language`
-> setting switches them to Traditional Chinese); ctx-relay's band and commands
-> are English. What the model writes follows the language of your
-> conversation.
+> 繁體中文版：[README.zh-TW.md](README.zh-TW.md); eng-coach's README also has
+> a `README.zh-TW.md`. The hint's sentence is English; its point and reason,
+> and the `OK` and not-checked lines, are in Traditional Chinese. Commands and
+> button labels are English.
 
 ## eng-coach
 
+![eng-coach loop: you send a question, a separate haiku call gets only that question, the hint shows above the prompt while Claude is still answering, a star schedules spaced review after 1, 3, 7 and 14 days, and /eng review asks for it again](docs/assets/eng-coach-loop.svg)
+
 ```
 you:  這個 hook 為什麼在 -p 模式下不會觸發？
-+----------------------------------------------------------+
-| > [EN] Why doesn't this hook fire in -p mode?      ☆ ×   |
-+----------------------------------------------------------+
+▌ > [EN] Why doesn't this hook fire in -p mode?      ☆ ×
+
+you:  How to make the test not flaky when it depend on network?
+▌ > [FIX] How can I make this test less flaky when it  ☆ ×
+▌         depends on the network?
+
+you:  Could you review my pull request when you have time?
+▌ [OK] 這句不用改                                     ×
+
+▌ eng-coach：這則沒有檢查到（模型逾時或回覆讀不懂）   ×
 ```
 
-Every eligible question (6+ CJK characters or 4+ English words, not code or
-logs) goes to `haiku` once, with no conversation history. `▸` opens the point
-and the reason, `☆` stars the hint for spaced review, and once a day a toast
-says when starred hints are due. Hints and your original prompts are kept
-only on this machine. Details: [eng-coach/README.md](eng-coach/README.md).
+- A blue line down the left side and no frame around the hint; an inverse
+  `EN` (Chinese question) or `FIX` (English question) label and the sentence
+  in bold.
+- An English question that needs no change gets one green `OK` line. When the
+  model times out or its reply cannot be read, a grey line says the question
+  was not checked.
+- The hint shows as soon as the model's result is back (usually within
+  seconds), without waiting for Claude's reply, and stays after Claude stops
+  until your next question or `×` clears it. Whether its buttons can be used
+  while Claude is still answering is not tested.
+- Checked: questions you typed, of 6 or more CJK characters or 4 or more
+  English words. Skipped: slash commands, `!` shell commands, pasted code or
+  logs, and mixed text that fits neither mode (the rules are in the plugin
+  README). Never in `claude -p`.
+- `▸` opens the point and the reason, `☆` stars the hint, `×` dismisses it,
+  and `/eng last` brings it back. `Ctrl+X` then `Tab` focuses it for the
+  keyboard.
+- A starred hint is due one day after you star it. In `/eng review` (five
+  items a round) you see your original question, type your version, and grade
+  yourself: `y I had it` moves it to 3, 7, then 14 days; `n Missed` sets it
+  back to 1 day. Once a day a toast says when starred hints are due.
 
-## sitrep
-
-![sitrep excerpt: a long reply ends, haiku returns only line numbers, each number is checked against the reply, and the box is built from those lines](docs/assets/sitrep-excerpt.svg)
-
-![sitrep: a reply ends, the outcome box folds the changes and checks into one line each, and the question is answered from the row above the prompt](docs/assets/sitrep.gif)
-
-*Claude edits a file, runs it, and asks a question. The box folds the
-changes and checks into one line each; `Ctrl+X Tab` focuses the row above the
-prompt and `a` puts the answer in the prompt box (nothing is sent).*
-
-After a long reply, `haiku` picks line numbers only; the mod builds the box
-from the reply's own lines, so it cannot say what the reply does not. Details:
-[sitrep/README.md](sitrep/README.md).
-
-## ctx-relay
-
-![ctx-relay loop: context grows to the handoff line, the mod writes a handoff file, runs /clear, and the fresh conversation picks up](docs/assets/ctx-relay-loop.svg)
-
-When a turn ends past the handoff line (85% of the auto-compact point by
-default), a 60-second countdown with a Cancel button appears above the
-prompt. ctx-relay does not show context usage otherwise; use your status
-line for that.
-
-Why hand off instead of letting auto-compact run: the handoff file is a plain
-Markdown file (Goal, Files, Verified, Next) inside your repo's `.git` folder,
-so you can read and fix it, and the new conversation is told to check it
-against git before acting.
-
-![ctx-relay pickup line: an unclaimed handoff file, press 1 to resume](docs/assets/ctx-relay-pickup.png)
-
-A new conversation that finds an unclaimed handoff file shows it under the
-band; press `1` to send the resume prompt. Details:
-[ctx-relay/README.md](ctx-relay/README.md).
-
-Screenshots come from real Claude Code sessions in a throwaway repo; how they
-were made is in [docs/demo/](docs/demo/).
+Details: [eng-coach/README.md](eng-coach/README.md). The animation is a
+hand-drawn concept, not a screen recording; how it is made is in
+[docs/demo/](docs/demo/).
 
 ## Requirements
 
-- Claude Code 2.1.289 or later; tested up to 2.1.296 (eng-coach: tested on
-  2.1.339). The mods API is in
-  early access, so a Claude Code release may break these mods.
-- No flag or setting to turn on: an installed mod is enabled by default.
-- `bash` and `git` on PATH.
-- ctx-relay's icons need a Nerd Font (3.0 or later), for example Symbols Nerd
-  Font as a fallback; without one they show as boxes.
+- Claude Code: the automated tests (`claude plugin test eng-coach`) pass on
+  2.1.340. Other versions are not tested.
+- eng-coach runs no shell commands: `claude plugin validate --json eng-coach`
+  lists no `process.run` among its calls.
 
 ## Install
 
 ```bash
 claude plugin marketplace add mangow314/mango-mods
 claude plugin install eng-coach@mango-mods
-claude plugin install sitrep@mango-mods
-claude plugin install ctx-relay@mango-mods
 ```
 
-Settings (sitrep's `language`, ctx-relay's handoff line and file format) are
-in `/config`.
+Settings are commands: `/eng on`, `/eng off`, and `/eng mode zh`, `en` or
+`both`; `/eng` shows the state and usage.
 
 ## Cost and privacy
 
-- eng-coach sends each eligible question to `haiku` once (estimated 300 to
-  500 input tokens a call) and keeps hints and your original prompts in its
-  store on this machine; `/eng clear` deletes them.
-- sitrep sends each long reply (800+ characters or 2+ headings) to `haiku`
-  once, for line numbers.
-- ctx-relay writes a handoff file with one forked request, which costs about
-  as much as one turn on a cold cache.
-- Both requests go through your own Claude Code account, like any other turn;
-  the mods send nothing anywhere else. ctx-relay runs `git` commands and
-  writes handoff files under `.git/harness/` (inside `.git`, so never
-  committed); outside git, under `~/.claude/harness/`.
-- ctx-relay runs `/clear` on its own after a 60-second countdown (press `1`
-  to cancel), then sends a resume prompt in the new conversation.
+- Each eligible question is sent once more, to `haiku`, with no conversation
+  history: only that question and a fixed set of rules. In recall practice,
+  each item you type an answer for adds one more call, at most 5 a round.
+- An estimate, not measured: about 300 to 500 input tokens a call, at most 400
+  back. `/eng stats` counts the calls; `/cost` shows the spend.
+- The calls go through Claude Code's `$.model.complete`, on your own session's
+  sign-in and account. Nothing goes to any third party.
+- Hints and your original questions are kept only on this machine, in Claude
+  Code's per-mod store under `~/.claude/plugins/store/` (the file starting
+  `eng-coach_`). `/eng clear` deletes unstarred ones; `/eng clear all` deletes
+  starred ones too. The counters, which hold no question text, stay.
 
 ## Uninstall
 
 ```bash
 claude plugin uninstall eng-coach@mango-mods
-claude plugin uninstall sitrep@mango-mods
-claude plugin uninstall ctx-relay@mango-mods
 claude plugin marketplace remove mango-mods
 ```
 
-`claude plugin disable <plugin>@mango-mods` turns one off without removing
-it. Handoff files stay in `.git/harness/handoff/`; delete that folder to clean
-up.
+`claude plugin disable eng-coach@mango-mods` turns it off without removing
+it. Run `/eng clear all` first to delete the saved hints and questions;
+whether uninstalling removes the store file is not tested.
 
 ## Feedback
 
@@ -147,18 +123,20 @@ your Claude Code version, a screenshot, and what you expected instead.
 - Load the directory while developing, not the installed copy (installed
   plugins are cached by version):
   `git clone https://github.com/mangow314/mango-mods`, then
-  `claude --plugin-dir ./mango-mods/<plugin>`.
-- Checks, from the plugin directory: `claude plugin validate .`,
-  `claude plugin test .`, `npx -p typescript@5 tsc -p .`. tsc needs the mod
-  loaded once first, so the engine generates `.claude-plugin/types/` (not
-  tracked).
-- Release: bump `version` in the plugin's `plugin.json`, commit and push, run
-  `claude plugin marketplace update mango-mods`, then update the installed
-  plugin.
+  `claude --plugin-dir ./mango-mods/eng-coach`.
+- Checks, from the repository root: `claude plugin validate eng-coach`,
+  `claude plugin test eng-coach`. Type-checking needs
+  `eng-coach/.claude-plugin/types/` (not tracked), which appears after one
+  interactive `claude --plugin-dir ./eng-coach`.
+- Release: bump `version` in `eng-coach/.claude-plugin/plugin.json`, commit
+  and push, run `claude plugin marketplace update mango-mods`, then update the
+  installed plugin.
 - Before installing any mod, read the hooks and calls that
   `claude plugin validate --json` lists.
-- Retired plugins (repo-ledger, your-turn, away-receipt) are kept at the git
-  tag `archive/mods-before-cleanup`.
+- Retired plugins: repo-ledger, your-turn and away-receipt are kept only at
+  the git tag `archive/mods-before-cleanup`; sitrep and ctx-relay are no
+  longer maintained, but their directories are still in this repo (and at
+  that tag) and the marketplace still lists them.
 
 ## License
 

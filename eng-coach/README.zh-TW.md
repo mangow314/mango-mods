@@ -4,6 +4,8 @@
 
 > English: [README.md](README.md)
 
+![eng-coach 循環：送出提問，另一次 haiku 呼叫只拿到這則提問，Claude 還在回答時提示就出現在提示框上方，收藏後 1、3、7、14 天排進間隔複習，/eng review 再出這題](../docs/assets/eng-coach-loop.svg)
+
 ## 兩個模式
 
 中文提問（`zh` 模式）：

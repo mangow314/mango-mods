@@ -4,6 +4,8 @@ A mod for picking up English while you work in Claude Code. After each question 
 
 > 中文說明：[README.zh-TW.md](README.zh-TW.md)
 
+![eng-coach loop: you send a question, a separate haiku call gets only that question, the hint shows above the prompt while Claude is still answering, a star schedules spaced review after 1, 3, 7 and 14 days, and /eng review asks for it again](../docs/assets/eng-coach-loop.svg)
+
 ## Two modes
 
 Chinese prompt (`zh` mode):

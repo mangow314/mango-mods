@@ -90,7 +90,7 @@ Extra requirement: `ffmpeg`.
    prompt goes away and the status line moves up, so the crop stops above
    it.
 
-## Concept animations (ctx-relay-loop.svg, sitrep-excerpt.svg)
+## Concept animations (eng-coach-loop.svg, ctx-relay-loop.svg, sitrep-excerpt.svg)
 
 Hand-written SVGs with CSS keyframes, each a 14-second loop on a dark card so it
 reads on both GitHub themes; `aria-label` describes each and
@@ -99,3 +99,11 @@ paused at a few points of the loop in headless Chrome: wrap the SVG in an HTML
 page with `.t { animation-play-state: paused; animation-delay: -<seconds>s }`
 and run `google-chrome-stable --headless=new --window-size=900,380
 --screenshot=out.png file://…/page.html`.
+
+Without `google-chrome-stable`, Playwright's headless shell does the same
+from inside the Bash sandbox (`--no-sandbox` turns off Chrome's own sandbox,
+which cannot start there):
+`~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
+--no-sandbox --disable-gpu --hide-scrollbars --window-size=900,380
+--screenshot=out.png file://…/page.html`. eng-coach-loop.svg was checked this
+way at 1, 4, 6.5, 9 and 12 seconds, one frame for each step.

@@ -4,13 +4,13 @@
     "name": "Mango"
   },
   "metadata": {
-    "description": "Claude Code mods: eng-coach turns the questions you type into English practice; sitrep boxes each reply's outcome and open questions; ctx-relay hands off before the context fills up."
+    "description": "A Claude Code mod: eng-coach turns the questions you type into English practice."
   },
   "plugins": [
     {
       "name": "eng-coach",
       "source": "./eng-coach",
-      "description": "After each question you type, a frame above the prompt: your Chinese question in English, or your English question rewritten, with one point and one reason. Star hints for spaced review (1, 3, 7, 14 days)."
+      "description": "After each question you type, a line above the prompt: how to say your Chinese question in English, or your English question rewritten, with one point and one reason. A separate haiku call writes it; the main conversation never sees it. Star the ones worth keeping for spaced review (/eng review)."
     },
     {
       "name": "ctx-relay",
