@@ -1,6 +1,6 @@
 # eng-coach
 
-A mod for picking up English while you work in Claude Code. After each question you type, a small frame appears above the prompt: for a question you asked in Chinese, how to ask it in English; for a question you asked in English, the sentence rewritten. Each comes with one point and one reason. Star the ones worth keeping (`☆`) and practise recalling them on a spaced schedule. The main conversation never sees these hints, and its replies keep their language and format.
+A mod for picking up English while you work in Claude Code. After each question you type, a hint appears above the prompt, marked by a blue line on its left: for a question you asked in Chinese, how to ask it in English; for a question you asked in English, the sentence rewritten. Each comes with one point and one reason. Star the ones worth keeping (`☆`) and practise recalling them on a spaced schedule. The main conversation never sees these hints, and its replies keep their language and format.
 
 > 中文說明：[README.zh-TW.md](README.zh-TW.md)
 
@@ -11,9 +11,7 @@ Chinese prompt (`zh` mode):
 ```
 you:  這個 hook 為什麼在 -p 模式下不會觸發？
 hint:
-+----------------------------------------------------------+
-| > [EN] Why doesn't this hook fire in -p mode?      ☆ ×   |
-+----------------------------------------------------------+
+▌ > [EN] Why doesn't this hook fire in -p mode?      ☆ ×
 ```
 
 English prompt (`en` mode):
@@ -21,18 +19,18 @@ English prompt (`en` mode):
 ```
 you:  How to make the test not flaky when it depend on network?
 hint:
-+---------------------------------------------------------------------------------+
-| > [FIX] How can I make this test less flaky when it depends on the network?  ☆ × |
-+---------------------------------------------------------------------------------+
+▌ > [FIX] How can I make this test less flaky when it  ☆ ×
+▌         depends on the network?
 ```
 
-- A blue rounded frame, an inverse blue `EN` / `FIX` label and a bold sentence; the colors follow your Claude Code theme.
-- `▸` opens three more lines in the frame: the point, the reason (both in Traditional Chinese), and `[CEFR scale]  eng-coach v<version>`. Press it again to close them.
+- A blue line down the left side, as tall as the hint, and no frame around it, so it does not look like prismantis's rounded boxes; an inverse blue `EN` / `FIX` label and a bold sentence. The colors follow your Claude Code theme.
+- The sentence always shows in full and wraps when it is long; `☆` and `×` stay at the right of the first line. Recall practice shows its question the same way.
+- `▸` opens three more lines: the point, the reason (both in Traditional Chinese), and `[CEFR scale]  eng-coach v<version>`. Press it again to close them.
 - The CEFR scale is one of `Grammatical accuracy`, `Vocabulary range` and `Propositional precision`. The target level is B2 to C1.
 - An English prompt that is already correct and natural gets no hint.
 - `☆` stars the hint (it turns `★`); press it again to unstar.
 - `×` dismisses the hint; your next prompt clears it too. `/eng last` brings it back.
-- To use the keyboard, focus the frame with `Ctrl+X` then `Tab`.
+- To use the keyboard, focus the hint with `Ctrl+X` then `Tab`.
 
 ## When it shows
 
@@ -108,7 +106,7 @@ While developing, from the repository root:
 claude --plugin-dir ./eng-coach
 ```
 
-Ask a question of 6 or more CJK characters; when Claude has answered, the `EN` frame shows above the prompt. `/eng off` turns it off.
+Ask a question of 6 or more CJK characters; when Claude has answered, the `EN` hint shows above the prompt. `/eng off` turns it off.
 
 Then run `/eng stats`: `failed` above 0 means the model call failed or its reply could not be read, and no hint will show.
 

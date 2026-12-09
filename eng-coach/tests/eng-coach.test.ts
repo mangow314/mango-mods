@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { dueOf, modeOf, nextStar, parseHint, trim } from '../hooks/register'
+import { barRows, dueOf, modeOf, nextStar, parseHint, trim } from '../hooks/register'
 import type { Entry } from '../hooks/register'
 
 type Clock = ReturnType<typeof mock.clock>
@@ -23,6 +23,8 @@ const ZH_HINT = JSON.stringify({ skip: false, text: 'Why does this hook not fire
 const EN_HINT = JSON.stringify({ skip: false, text: 'How can I make this test less flaky when it depends on the network?', point: 'it depends', why: '第三人稱單數動詞加 s。', cefr: 'grammar' })
 const ZH_Q = '這個設定為什麼在測試環境下不會生效？'
 const EN_Q = 'How to make the test not flaky when it depend on network?'
+const LONG = `Could you explain ${'why this sample sentence keeps going '.repeat(8)}until the very end?`
+const LONG_ZH = `請說明${'這個示範句子為什麼一直延伸'.repeat(14)}到最後？`
 
 function hintOf(text: string) {
   return JSON.stringify({ skip: false, text, point: 'p', why: 'w', cefr: 'grammar' })
@@ -84,13 +86,25 @@ async function start($: Engine, clock: Clock, surface: 'terminal' | null = 'term
   await clock.settle()
 }
 
-async function above($: Engine, isWorking = false, hasSurvey = false) {
+async function above($: Engine, isWorking = false, hasSurvey = false, bodyColumns = 160) {
   return $.ui.mount({
     plugin: 'eng-coach',
     surface: 'terminal',
     component: 'AbovePrompt',
-    props: { hasSurvey, isWorking, isCollapsed: false, maxRows: 5, bodyColumns: 160, scroll: { offset: 0, bodyRows: 5 }, view: {} },
+    props: { hasSurvey, isWorking, isCollapsed: false, maxRows: 5, bodyColumns, scroll: { offset: 0, bodyRows: 5 }, view: {} },
   })
+}
+
+type Found = { type: string; props: Record<string, unknown>; children: unknown[] }
+
+async function frameOf(ui: Awaited<ReturnType<typeof above>>) {
+  const frame = (await ui.findAll({ type: 'Box', key: 'eng-frame' }))[0]
+  const bar = (await ui.findAll({ type: 'Box', key: 'eng-bar' }))[0]
+  const clip = bar?.children[0] as Found | undefined
+  const line = clip?.children[0] as Found | undefined
+  const glyphs = String(line?.children[0] ?? '').split('\n')
+  const body = frame?.children[1] as Found | undefined
+  return { frame: frame?.props ?? {}, bar: bar?.props ?? {}, clip: clip?.props ?? {}, line: line?.props ?? {}, body: body?.props ?? {}, glyphs }
 }
 
 async function texts(ui: Awaited<ReturnType<typeof above>>) {
@@ -124,33 +138,80 @@ test('中文提問：band 出現英文說法，展開看到重點、原因和 CE
   expect(open).toContain('[Vocabulary range]')
 })
 
-test('樣式：圓角藍框、反白粗體標籤、粗體句子；英文提問標 FIX', async ($, on) => {
+test('樣式：左邊一條藍色直線，沒有整圈框；反白粗體標籤、粗體句子；英文提問標 FIX', async ($, on) => {
   const clock = mock.clock(on)
   const w = world(on, clock)
   await ask($, clock, ZH_Q)
   const ui = await above($)
-  expect((await ui.findAll({ type: 'Box', key: 'eng-frame' }))[0]?.props).toMatchObject({ borderStyle: 'round', borderColor: 'suggestion', paddingX: 1 })
+  const f = await frameOf(ui)
+  expect(f.frame.borderStyle).toBeUndefined()
+  expect(f.frame).toMatchObject({ flexDirection: 'row', alignItems: 'stretch' })
+  expect(f.bar).toMatchObject({ flexShrink: 0, minWidth: 2 })
+  expect(f.body).toMatchObject({ flexDirection: 'column', flexGrow: 1, flexShrink: 1 })
+  expect(f.clip).toEqual({ height: 0, flexGrow: 1, overflow: 'hidden' })
+  expect(f.line).toEqual({ color: 'suggestion' })
+  expect(f.glyphs.every(g => g === '▌')).toBe(true)
+  expect(f.glyphs).toHaveLength(barRows(['Why does this hook not fire in print mode?'], 160))
   const label = (await ui.findAll({ type: 'Text', text: ' EN ' }))[0]
   expect(label?.text).toBe(' EN ')
   expect(label?.props).toMatchObject({ color: 'suggestion', bold: true, inverse: true })
   expect((await ui.findAll({ type: 'Text', text: 'Why does this hook' }))[0]?.props.bold).toBe(true)
   expect((await ui.findAll({ type: 'Box' })).filter(b => b.props.marginRight === 1)).toHaveLength(1)
+  await ui.press({ key: 'eng-toggle' })
+  expect((await frameOf(await above($))).glyphs).toHaveLength(barRows(['Why does this hook not fire in print mode?', '「觸發」常說 fire', 'fire 不需要受詞。', ''], 160))
   w.reply = EN_HINT
   await ask($, clock, EN_Q)
   expect((await (await above($)).findAll({ type: 'Text', text: ' FIX ' }))[0]?.text).toBe(' FIX ')
 })
 
-test('回想練習用同一種框和反白標籤', async ($, on) => {
+test('直線的列數：依內容長度和寬度估得夠多，多出來的由外層裁掉', () => {
+  expect(barRows(['x'.repeat(100)], 132)).toBe(5)
+  expect(barRows(['x'.repeat(101)], 132)).toBe(6)
+  expect(barRows(['x'.repeat(100), ''], 132)).toBe(6)
+  expect(barRows(['x'], 10)).toBe(5)
+})
+
+test('長句完整顯示：整句都在、自動換行；收藏和關閉鍵留在第一行右側', async ($, on) => {
   const clock = mock.clock(on)
-  world(on, clock)
+  const w = world(on, clock)
+  w.reply = hintOf(LONG)
   await ask($, clock, ZH_Q)
+  const ui = await above($, false, false, 60)
+  const sentence = (await ui.findAll({ type: 'Text', text: LONG }))[0]
+  expect(sentence?.text).toBe(LONG)
+  expect(sentence?.props.wrap).toBe('wrap')
+  const hint = (await ui.findAll({ type: 'Box', key: 'eng-hint' }))[0]
+  const [, middle, right] = (hint?.children ?? []) as Found[]
+  expect(middle?.props).toMatchObject({ flexGrow: 1, flexShrink: 1 })
+  expect(right?.props.flexShrink).toBe(0)
+  expect(JSON.stringify(right)).toContain('eng-star')
+  expect(JSON.stringify(right)).toContain('eng-dismiss')
+  expect((await frameOf(ui)).glyphs).toHaveLength(barRows([LONG], 60))
+})
+
+test('回想練習：同一條左線和反白標籤；題目長句完整顯示、自動換行', async ($, on) => {
+  const clock = mock.clock(on)
+  world(on, clock, { log: [seed('long', 1, { source: LONG_ZH })] })
   await eng($, clock, 'review')
-  const ui = await above($)
-  expect((await ui.findAll({ type: 'Box', key: 'eng-frame' }))[0]?.props).toMatchObject({ borderStyle: 'round', borderColor: 'suggestion', paddingX: 1 })
+  const ui = await above($, false, false, 60)
+  const f = await frameOf(ui)
+  expect(f.frame.borderStyle).toBeUndefined()
+  expect(f.frame).toMatchObject({ flexDirection: 'row', alignItems: 'stretch' })
+  expect(f.bar).toMatchObject({ flexShrink: 0, minWidth: 2 })
+  expect(f.body).toMatchObject({ flexDirection: 'column', flexGrow: 1, flexShrink: 1 })
+  expect(f.clip).toEqual({ height: 0, flexGrow: 1, overflow: 'hidden' })
+  expect(f.line).toEqual({ color: 'suggestion' })
+  expect(f.glyphs).toHaveLength(barRows([LONG_ZH, '', 'Sample long', 'p'], 60))
   expect((await ui.findAll({ type: 'Text', text: 'Review 1/1' }))[0]?.props).toMatchObject({ inverse: true, bold: true })
-  expect((await ui.findAll({ type: 'Text', text: ZH_Q }))[0]?.props.bold).toBe(true)
+  const question = (await ui.findAll({ type: 'Text', text: LONG_ZH }))[0]
+  expect(question?.text).toBe(LONG_ZH)
+  expect(question?.props).toMatchObject({ wrap: 'wrap', bold: true })
+  const row = (await ui.findAll({ type: 'Box', key: 'eng-review' }))[0]
+  const [, middle, right] = (row?.children ?? []) as Found[]
+  expect(middle?.props).toMatchObject({ flexGrow: 1, flexShrink: 1 })
+  expect(right?.props.flexShrink).toBe(0)
   await ui.press({ key: 'eng-show' })
-  expect((await (await above($)).findAll({ type: 'Text', text: '→ Why does' }))[0]?.props.bold).toBe(true)
+  expect((await (await above($)).findAll({ type: 'Text', text: '→ Sample long' }))[0]?.props.bold).toBe(true)
 })
 
 test('頻率：中英文每一則符合條件的提問都送給模型', async ($, on) => {

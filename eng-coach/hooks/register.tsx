@@ -42,8 +42,11 @@ const CEFR_LABEL: Record<Cefr, string> = {
 }
 const DIM = 'inactive'
 const ACCENT = 'suggestion'
-const FRAME = { borderStyle: 'round', borderColor: ACCENT, paddingX: 1 } as const
 const LABEL: Record<Mode, string> = { zh: ' EN ', en: ' FIX ' }
+const BAR = '▌'
+const BAR_COLUMNS = 2
+const CHROME_COLUMNS = 30
+const SLACK_ROWS = 3
 
 const RULES = [
   'You coach a Taiwanese software engineer who writes questions to an AI coding assistant. Target level: CEFR B2 to C1.',
@@ -108,6 +111,11 @@ export function dueOf(log: Entry[], now: number): Entry[] {
 export function nextStar(star: Star, isRecalled: boolean, now: number): Star {
   const step = isRecalled ? Math.min(star.step + 1, INTERVALS.length - 1) : 0
   return { step, due: now + (INTERVALS[step] ?? 1) * DAY }
+}
+
+export function barRows(lines: string[], columns: number): number {
+  const width = Math.max(1, columns - BAR_COLUMNS - CHROME_COLUMNS)
+  return lines.reduce((n, line) => n + Math.ceil(Math.max(1, 2 * line.length) / width), SLACK_ROWS)
 }
 
 function dayOf(ms: number): string {
@@ -352,37 +360,47 @@ export const register: Register = on => {
       if (entry === undefined) return next(e)
       const below = await next(e)
       const { Box, Button, Input, Text } = $.ui.resolve(e)
+      const rows = barRows([entry.source, r.typed, entry.text, entry.point], e.props.bodyColumns)
       return (
         <Box flexDirection="column">
           {below}
-          <Box key="eng-frame" flexDirection="column" {...FRAME}>
-            <Box key="eng-review" flexDirection="row">
-              <Box flexShrink={0} marginRight={1}>
-                <Text color={ACCENT} bold inverse>{` Review ${r.at + 1}/${r.items.length} `}</Text>
-              </Box>
-              <Text wrap="truncate-end" bold>{entry.source}</Text>
-              <Box flexShrink={0} marginLeft={2}>
-                <Text color={DIM}>{entry.mode === 'zh' ? 'In English?' : 'Better?'}</Text>
+          <Box key="eng-frame" flexDirection="row" alignItems="stretch">
+            <Box key="eng-bar" flexDirection="column" flexShrink={0} minWidth={BAR_COLUMNS}>
+              <Box height={0} flexGrow={1} overflow="hidden">
+                <Text color={ACCENT}>{Array.from({ length: rows }, () => BAR).join('\n')}</Text>
               </Box>
             </Box>
-            {r.isRevealed ? (
-              <Box key="eng-review-answer" flexDirection="column">
-                {r.typed !== '' ? <Text color={DIM}>{`you: ${r.typed}`}</Text> : null}
-                <Text bold>{`→ ${entry.text}`}</Text>
-                <Text color={DIM}>{`${entry.point}  [${CEFR_LABEL[entry.cefr]}]`}</Text>
-                <Box flexDirection="row">
-                  <Button key="eng-recalled" plain label="y I had it" hotkey="y" onPress={() => answer($, true)} />
-                  <Box marginLeft={2}>
-                    <Button key="eng-missed" plain label="n Missed" hotkey="n" onPress={() => answer($, false)} />
-                  </Box>
+            <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+              <Box key="eng-review" flexDirection="row">
+                <Box flexShrink={0} marginRight={1}>
+                  <Text color={ACCENT} bold inverse>{` Review ${r.at + 1}/${r.items.length} `}</Text>
+                </Box>
+                <Box flexGrow={1} flexShrink={1}>
+                  <Text wrap="wrap" bold>{entry.source}</Text>
+                </Box>
+                <Box flexShrink={0} marginLeft={2}>
+                  <Text color={DIM}>{entry.mode === 'zh' ? 'In English?' : 'Better?'}</Text>
                 </Box>
               </Box>
-            ) : (
-              <Box key="eng-review-ask" flexDirection="column">
-                <Input key="eng-try" label="you: " placeholder="type how you would say it, Enter (ctrl+x tab to focus)" submitLabel="check" autoFocus onSubmit={(value: string) => reveal($, value.trim())} />
-                <Button key="eng-show" plain label="Show without typing" onPress={() => reveal($, '')} />
-              </Box>
-            )}
+              {r.isRevealed ? (
+                <Box key="eng-review-answer" flexDirection="column">
+                  {r.typed !== '' ? <Text color={DIM}>{`you: ${r.typed}`}</Text> : null}
+                  <Text bold>{`→ ${entry.text}`}</Text>
+                  <Text color={DIM}>{`${entry.point}  [${CEFR_LABEL[entry.cefr]}]`}</Text>
+                  <Box flexDirection="row">
+                    <Button key="eng-recalled" plain label="y I had it" hotkey="y" onPress={() => answer($, true)} />
+                    <Box marginLeft={2}>
+                      <Button key="eng-missed" plain label="n Missed" hotkey="n" onPress={() => answer($, false)} />
+                    </Box>
+                  </Box>
+                </Box>
+              ) : (
+                <Box key="eng-review-ask" flexDirection="column">
+                  <Input key="eng-try" label="you: " placeholder="type how you would say it, Enter (ctrl+x tab to focus)" submitLabel="check" autoFocus onSubmit={(value: string) => reveal($, value.trim())} />
+                  <Button key="eng-show" plain label="Show without typing" onPress={() => reveal($, '')} />
+                </Box>
+              )}
+            </Box>
           </Box>
         </Box>
       )
@@ -421,32 +439,42 @@ export const register: Register = on => {
       current = null
       $.ui.invalidate('ui.render')
     }
+    const rows = barRows(isOpen ? [entry.text, entry.point, entry.why, ''] : [entry.text], e.props.bodyColumns)
     return (
       <Box flexDirection="column">
         {below}
-        <Box key="eng-frame" flexDirection="column" {...FRAME}>
-          <Box key="eng-hint" flexDirection="row">
-            <Box flexShrink={0}>
-              <Button key="eng-toggle" plain label={isOpen ? '▾' : '▸'} onPress={toggle} />
-              <Box marginRight={1}>
-                <Text color={ACCENT} bold inverse>{LABEL[entry.mode]}</Text>
-              </Box>
-            </Box>
-            <Text wrap="truncate-end" bold>{entry.text}</Text>
-            <Box flexShrink={0} marginLeft={2}>
-              <Button key="eng-star" plain label={entry.star === undefined ? '☆' : '★'} onPress={star} />
-              <Box marginLeft={1}>
-                <Button key="eng-dismiss" plain label="×" onPress={dismiss} />
-              </Box>
+        <Box key="eng-frame" flexDirection="row" alignItems="stretch">
+          <Box key="eng-bar" flexDirection="column" flexShrink={0} minWidth={BAR_COLUMNS}>
+            <Box height={0} flexGrow={1} overflow="hidden">
+              <Text color={ACCENT}>{Array.from({ length: rows }, () => BAR).join('\n')}</Text>
             </Box>
           </Box>
-          {isOpen ? (
-            <Box key="eng-detail" flexDirection="column" marginLeft={2}>
-              <Text>{`重點：${entry.point}`}</Text>
-              <Text>{`原因：${entry.why}`}</Text>
-              <Text color={DIM}>{`[${CEFR_LABEL[entry.cefr]}]  eng-coach ${version}`}</Text>
+          <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+            <Box key="eng-hint" flexDirection="row">
+              <Box flexShrink={0}>
+                <Button key="eng-toggle" plain label={isOpen ? '▾' : '▸'} onPress={toggle} />
+                <Box marginRight={1}>
+                  <Text color={ACCENT} bold inverse>{LABEL[entry.mode]}</Text>
+                </Box>
+              </Box>
+              <Box flexGrow={1} flexShrink={1}>
+                <Text wrap="wrap" bold>{entry.text}</Text>
+              </Box>
+              <Box flexShrink={0} marginLeft={2}>
+                <Button key="eng-star" plain label={entry.star === undefined ? '☆' : '★'} onPress={star} />
+                <Box marginLeft={1}>
+                  <Button key="eng-dismiss" plain label="×" onPress={dismiss} />
+                </Box>
+              </Box>
             </Box>
-          ) : null}
+            {isOpen ? (
+              <Box key="eng-detail" flexDirection="column" marginLeft={2}>
+                <Text>{`重點：${entry.point}`}</Text>
+                <Text>{`原因：${entry.why}`}</Text>
+                <Text color={DIM}>{`[${CEFR_LABEL[entry.cefr]}]  eng-coach ${version}`}</Text>
+              </Box>
+            ) : null}
+          </Box>
         </Box>
       </Box>
     )

@@ -1,6 +1,6 @@
 # eng-coach
 
-邊用 Claude Code 邊練英文的 mod。每一則提問送出後，提示框上方出現一個小框：你用中文問的，它給這個問題的英文說法；你用英文問的，它給改過的句子。每則附一個重點和一句原因。值得記的按 `☆` 收藏，之後用間隔複習練回想。主對話看不到這些提示，回覆的語言和格式都不變。
+邊用 Claude Code 邊練英文的 mod。每一則提問送出後，提示框上方出現一則提示（左邊一條藍色直線）：你用中文問的，它給這個問題的英文說法；你用英文問的，它給改過的句子。每則附一個重點和一句原因。值得記的按 `☆` 收藏，之後用間隔複習練回想。主對話看不到這些提示，回覆的語言和格式都不變。
 
 > English: [README.md](README.md)
 
@@ -11,9 +11,7 @@
 ```
 你打：這個 hook 為什麼在 -p 模式下不會觸發？
 提示：
-+----------------------------------------------------------+
-| > [EN] Why doesn't this hook fire in -p mode?      ☆ ×   |
-+----------------------------------------------------------+
+▌ > [EN] Why doesn't this hook fire in -p mode?      ☆ ×
 ```
 
 英文提問（`en` 模式）：
@@ -21,13 +19,13 @@
 ```
 你打：How to make the test not flaky when it depend on network?
 提示：
-+------------------------------------------------------------------------------+
-| > [FIX] How can I make this test less flaky when it depends on the network? ☆ × |
-+------------------------------------------------------------------------------+
+▌ > [FIX] How can I make this test less flaky when it  ☆ ×
+▌         depends on the network?
 ```
 
-- 框是藍色圓角框，`EN`／`FIX` 標籤是藍底反白，句子是粗體。顏色跟著你的 Claude Code 主題。
-- 點 `▸` 展開，框裡多出三行：`重點：…`、`原因：…`、灰字 `[CEFR 項目]  eng-coach v版本`。再點一次收合。
+- 左邊一條藍色直線，高度跟著內容走；沒有整圈框，和 prismantis 的圓角框分得開。`EN`／`FIX` 標籤是藍底反白，句子是粗體。顏色跟著你的 Claude Code 主題。
+- 句子一律完整顯示，太長就自動換行；`☆` 和 `×` 留在第一行右側。回想練習的題目也一樣。
+- 點 `▸` 展開，多出三行：`重點：…`、`原因：…`、灰字 `[CEFR 項目]  eng-coach v版本`。再點一次收合。
 - CEFR 項目只有三種，對到 CEFR 的語言能力量表：`Grammatical accuracy`（文法）、`Vocabulary range`（用字與搭配）、`Propositional precision`（意思有沒有說清楚）。目標等級 B2 到 C1。
 - 英文句子已經正確又自然時，模型回「不用改」，這則不顯示。
 - 點 `☆` 收藏（變成 `★`），再點一次取消。
@@ -144,7 +142,7 @@ claude plugin install eng-coach@mango-mods
 claude --plugin-dir ./eng-coach
 ```
 
-打一則 6 個漢字以上的中文問題，等 Claude 回完，提示框上方就會出現 `EN` 那個框。不想要了就打 `/eng off`。
+打一則 6 個漢字以上的中文問題，等 Claude 回完，提示框上方就會出現 `EN` 那則提示。不想要了就打 `/eng off`。
 
 試完打 `/eng stats`：`failed` 大於 0 表示小模型呼叫失敗或回覆讀不懂，提示不會出現。
 
