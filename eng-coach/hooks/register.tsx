@@ -429,7 +429,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey || e.props.isWorking) return next(e)
+    if (e.props.hasSurvey) return next(e)
     const r = review
     if (r !== null) {
       const entry = r.items[r.at]

@@ -54,14 +54,16 @@ When the model times out or its reply cannot be read (a grey line, grey text):
 - Every eligible prompt is sent for a hint.
 - When you send two prompts in a row, only the later one's hint shows: the earlier one's reply never replaces it, even if it arrives last. It is still saved.
 - A hint shows only in the session where you asked; your other open sessions do not draw it.
-- Never while Claude is working: the hint waits until the turn ends.
+- As soon as the model's result is back (usually within seconds), above the prompt, without waiting for Claude's reply; it stays after Claude stops, until your next prompt or `×` clears it. Recall practice shows while Claude works too.
+- Whether `▸`, `☆`, `×` and recall practice's field and buttons can be used while Claude works is not tested; if they cannot, use them once Claude stops.
+- Never while a survey holds the band.
 - Never in `claude -p`, which has no screen.
 - Skipped:
   - slash commands (`/…`) and `!` shell commands;
   - too short: fewer than 6 CJK characters, or fewer than 4 English words;
   - pasted code or logs: contains ```` ``` ````, more than 8 lines, more than 800 characters, or over 15% symbols (`{}()[];=<>$\|` and backticks);
   - mixed text that fits neither mode, below.
-- A skipped prompt shows nothing. So an empty line above the prompt means one of three things: the prompt was skipped, you have not sent an eligible prompt yet, or Claude is still working. A checked prompt leaves a line once its result is back: a hint, `OK`, or the grey not-checked line. The exceptions: you sent another prompt before the result came back (only the later one's result shows), or you closed the line with `×`.
+- A skipped prompt shows nothing. So an empty line above the prompt means one of three things: the prompt was skipped, you have not sent an eligible prompt yet, or the model's result is not back yet. A checked prompt leaves a line once its result is back: a hint, `OK`, or the grey not-checked line. The exceptions: you sent another prompt before the result came back (only the later one's result shows), or you closed the line with `×`.
 
 ## Mixed Chinese and English
 
@@ -110,7 +112,7 @@ The first session with a screen you open each day shows one toast when starred h
 
 ## Usage figures
 
-`/eng stats` prints hints shown, hints expanded (each hint counts once, however often it is opened) and the rate, reviews done and items recalled, hints starred and due, times turned off, model calls (recall comparisons included) and failures, and `no change needed`: English prompts the model found correct. They exist to decide whether the mod is worth keeping.
+`/eng stats` prints hints shown (counted once each, when actually drawn, while Claude works too), hints expanded (each hint counts once, however often it is opened) and the rate, reviews done and items recalled, hints starred and due, times turned off, model calls (recall comparisons included) and failures, and `no change needed`: English prompts the model found correct. They exist to decide whether the mod is worth keeping.
 
 ## Where your prompt goes
 
@@ -139,7 +141,7 @@ While developing, from the repository root:
 claude --plugin-dir ./eng-coach
 ```
 
-Ask a question of 6 or more CJK characters; when Claude has answered, the `EN` hint shows above the prompt. `/eng off` turns it off.
+Ask a question of 6 or more CJK characters; within seconds the `EN` hint shows above the prompt, without waiting for Claude's reply. `/eng off` turns it off.
 
 Then run `/eng stats`: `failed` above 0 means the model call failed or its reply could not be read; those prompts show the grey not-checked line.
 

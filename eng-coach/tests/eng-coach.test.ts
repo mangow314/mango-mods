@@ -420,13 +420,72 @@ test('英文句子引用 12 個以內的中文字算英文；中文句子夾路�
   expect(modeOf('docker compose up 之後 container 一直重啟')).toBeNull()
 })
 
-test('Claude 正在工作時 band 不畫提示，閒下來才畫', async ($, on) => {
+test('Claude 還在工作時三種提示都畫得出來，停下來後還在；有問卷佔著時不畫', async ($, on) => {
   const clock = mock.clock(on)
-  world(on, clock)
+  const w = world(on, clock)
   await ask($, clock, ZH_Q)
-  expect(await texts(await above($, true))).not.toContain('EN')
-  expect(await texts(await above($, false, true))).not.toContain('EN')
-  expect(await texts(await above($))).toContain('EN')
+  expect(await texts(await above($, true))).toContain('Why does this hook not fire in print mode?')
+  expect(await texts(await above($, true, true))).not.toContain('Why does this hook')
+  expect(await texts(await above($))).toContain('Why does this hook not fire in print mode?')
+  w.reply = OK_REPLY
+  await ask($, clock, EN_Q)
+  expect(await texts(await above($, true))).toContain(OK_TEXT)
+  expect(await texts(await above($, false, true))).not.toContain(OK_TEXT)
+  expect(await texts(await above($))).toContain(OK_TEXT)
+  w.reply = 'not json'
+  await ask($, clock, EN_Q)
+  expect(await texts(await above($, true))).toContain(MISS_TEXT)
+  expect(await texts(await above($, true, true))).not.toContain(MISS_TEXT)
+  expect(await texts(await above($))).toContain(MISS_TEXT)
+})
+
+test('工作中模型回來時，已經掛著的提示列自己重畫：修正提示、OK、沒檢查到三種都會', async ($, on) => {
+  const clock = mock.clock(on)
+  const w = world(on, clock)
+  w.delays = [2000]
+  await ask($, clock, ZH_Q)
+  const ui = await above($, true)
+  expect(await texts(ui)).not.toContain('Why does this hook')
+  await clock.advance(2000)
+  await clock.settle()
+  expect(await texts(ui)).toContain('Why does this hook not fire in print mode?')
+  w.replies = [OK_REPLY]
+  w.delays = [2000]
+  await ask($, clock, EN_Q)
+  const okUi = await above($, true)
+  expect(await texts(okUi)).not.toContain(OK_TEXT)
+  await clock.advance(2000)
+  await clock.settle()
+  expect(await texts(okUi)).toContain(OK_TEXT)
+  w.replies = ['not json']
+  w.delays = [2000]
+  await ask($, clock, EN_Q)
+  const missUi = await above($, true)
+  expect(await texts(missUi)).not.toContain(MISS_TEXT)
+  await clock.advance(2000)
+  await clock.settle()
+  expect(await texts(missUi)).toContain(MISS_TEXT)
+})
+
+test('工作中先畫出來的提示只算一次 shown；停下來再畫也不重算', async ($, on) => {
+  const clock = mock.clock(on)
+  const w = world(on, clock)
+  await ask($, clock, ZH_Q)
+  await above($, true, true)
+  expect(await stats($, clock, w)).toContain('shown 0')
+  await above($, true)
+  await above($, true)
+  await above($)
+  expect(await stats($, clock, w)).toContain('shown 1')
+  expect(stored(w)[0]?.isShown).toBe(true)
+})
+
+test('回想練習在 Claude 工作中也畫；有問卷佔著時不畫', async ($, on) => {
+  const clock = mock.clock(on)
+  world(on, clock, { log: [seed('a', 1)] })
+  await eng($, clock, 'review')
+  expect(await texts(await above($, true))).toContain('Review 1/1')
+  expect(await texts(await above($, true, true))).not.toContain('Review 1/1')
 })
 
 test('小模型呼叫失敗或回傳讀不懂：提問照常送出，顯示一行暗色的沒檢查到，失敗有計數', async ($, on) => {
@@ -445,7 +504,6 @@ test('小模型呼叫失敗或回傳讀不懂：提問照常送出，顯示一�
   expect((await frameOf(ui)).glyphs).toHaveLength(barRows([MISS_TEXT], 60))
   expect(await ui.findAll({ type: 'Text', text: ' OK ' })).toEqual([])
   expect(await ui.findAll({ type: 'Button', key: 'eng-star' })).toEqual([])
-  expect(await texts(await above($, true))).not.toContain(MISS_TEXT)
   await ui.press({ key: 'eng-dismiss' })
   expect(await texts(await above($))).not.toContain(MISS_TEXT)
   expect(await stats($, clock, w)).toContain('failed 2')
