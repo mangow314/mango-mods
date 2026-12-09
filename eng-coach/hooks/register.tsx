@@ -18,8 +18,9 @@ export type Entry = {
   star?: Star
 }
 export type Settings = { isOn: boolean; zh: boolean; en: boolean }
-export type Stats = { shown: number; expanded: number; reviews: number; recalled: number; asked: number; offs: number; failures: number }
-export type Review = { items: Entry[]; at: number; isRevealed: boolean; recalled: number; typed: string }
+export type Stats = { shown: number; expanded: number; reviews: number; recalled: number; asked: number; offs: number; failures: number; fine: number }
+export type Feedback = { kind: 'wait' } | { kind: 'miss' } | { kind: 'done'; text: string }
+export type Review = { items: Entry[]; at: number; isRevealed: boolean; recalled: number; typed: string; check: number; feedback: Feedback | null }
 
 const MODEL = 'haiku'
 const TIMEOUT_MS = 20_000
@@ -27,6 +28,9 @@ const KEEP = 200
 const REVIEW_SIZE = 5
 const MIN_CJK = 6
 const MIN_WORDS = 4
+const MAX_QUOTED_CJK = 12
+const MIN_FUNCTION_WORDS = 2
+const FUNCTION_WORDS = new Set(['a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'do', 'does', 'did', 'i', 'you', 'it', 'we', 'they', 'my', 'your', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'from', 'when', 'why', 'how', 'what', 'which', 'where', 'can', 'could', 'should', 'would', 'will', 'not', 'and', 'but', 'or', 'this', 'that', 'there', 'after', 'before'])
 const MAX_CHARS = 800
 const MAX_LINES = 8
 const MAX_SYMBOL_RATIO = 0.15
@@ -34,7 +38,7 @@ const DAY = 86_400_000
 const INTERVALS = [1, 3, 7, 14]
 
 const DEFAULT_SETTINGS: Settings = { isOn: true, zh: true, en: true }
-const ZERO: Stats = { shown: 0, expanded: 0, reviews: 0, recalled: 0, asked: 0, offs: 0, failures: 0 }
+const ZERO: Stats = { shown: 0, expanded: 0, reviews: 0, recalled: 0, asked: 0, offs: 0, failures: 0, fine: 0 }
 const CEFR_LABEL: Record<Cefr, string> = {
   grammar: 'Grammatical accuracy',
   vocabulary: 'Vocabulary range',
@@ -42,6 +46,11 @@ const CEFR_LABEL: Record<Cefr, string> = {
 }
 const DIM = 'inactive'
 const ACCENT = 'suggestion'
+const GOOD = 'success'
+const OK_TEXT = '這句不用改'
+const MISS_TEXT = 'eng-coach：這則沒有檢查到（模型逾時或回覆讀不懂）'
+const WAIT_FEEDBACK = '比對中…'
+const MISS_FEEDBACK = 'eng-coach：這次沒有比對到（模型逾時或回覆讀不懂）'
 const LABEL: Record<Mode, string> = { zh: ' EN ', en: ' FIX ' }
 const BAR = '▌'
 const BAR_COLUMNS = 2
@@ -54,16 +63,27 @@ const RULES = [
   'If the input mode is zh: text is how a fluent engineer would ask the same question in natural English. Never skip.',
   'If the input mode is en: text is the question rewritten with the fewest changes that make it correct and natural. If it is already correct and natural, reply {"skip":true}.',
   'Keep code, identifiers, paths, commands and product names exactly as written.',
+  'Chinese words inside an English question are quoted screen text or names: keep them exactly as written, do not translate them, and do not treat them as errors.',
   'point: the one most useful expression or fix, in Traditional Chinese, quoting the English words, at most 60 characters.',
   'why: one sentence in Traditional Chinese on why it is said that way, at most 80 characters.',
   'cefr: grammar for grammatical accuracy, vocabulary for word choice and collocation, precision for saying exactly what is meant.',
 ].join('\n')
 
+const COMPARE_RULES = [
+  'You check how a Taiwanese software engineer recalled an English sentence. Target level: CEFR B2 to C1.',
+  'Reply with ONLY one line of JSON: {"feedback":"..."}',
+  'feedback: in Traditional Chinese, one or two short sentences on where the learner sentence differs from the suggested one: grammar, word choice, or a change in meaning. Quote the English words.',
+  'If the learner sentence is correct and natural and keeps the meaning, even when worded differently, say in one short sentence that it is fine.',
+  'Keep code, identifiers, paths, commands and product names exactly as written.',
+].join('\n')
+
 let version = ''
 let current: Entry | null = null
+let notice: 'ok' | 'miss' | null = null
 let isOpen = false
 let latest = 0
 let review: Review | null = null
+let checks = 0
 
 export function modeOf(raw: string): Mode | null {
   const text = raw.trim()
@@ -73,6 +93,9 @@ export function modeOf(raw: string): Mode | null {
   if (symbols / text.length > MAX_SYMBOL_RATIO) return null
   const cjk = (text.match(/[㐀-鿿]/g) ?? []).length
   const latin = (text.match(/[A-Za-z]/g) ?? []).length
+  const words = text.split(/\s+/).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')).filter(w => /^[A-Za-z][a-z]*(?:'[a-z]+)?$/.test(w))
+  const isEnglishLed = cjk <= MAX_QUOTED_CJK && /[A-Za-z]/.test(text.match(/[A-Za-z㐀-鿿]/)?.[0] ?? '')
+  if (isEnglishLed && words.length >= MIN_WORDS && words.filter(w => FUNCTION_WORDS.has(w.toLowerCase())).length >= MIN_FUNCTION_WORDS) return 'en'
   if (cjk >= MIN_CJK && cjk * 2 >= latin) return 'zh'
   if (cjk === 0 && (text.match(/[A-Za-z]+(?:'[a-z]+)?/g) ?? []).length >= MIN_WORDS) return 'en'
   return null
@@ -96,6 +119,21 @@ export function parseHint(raw: string): { skip: true } | { skip: false; text: st
   if (cefr !== 'grammar' && cefr !== 'vocabulary' && cefr !== 'precision') return null
   if (text.trim() === '' || point.trim() === '') return null
   return { skip: false, text: text.trim(), point: point.trim(), why: why.trim(), cefr }
+}
+
+export function parseFeedback(raw: string): string | null {
+  const start = raw.indexOf('{')
+  const end = raw.lastIndexOf('}')
+  if (start < 0 || end < start) return null
+  let data: unknown
+  try {
+    data = JSON.parse(raw.slice(start, end + 1))
+  } catch {
+    return null
+  }
+  if (typeof data !== 'object' || data === null) return null
+  const feedback = (data as Record<string, unknown>).feedback
+  return typeof feedback === 'string' && feedback.trim() !== '' ? feedback.trim() : null
 }
 
 export function trim(log: Entry[]): Entry[] {
@@ -139,7 +177,7 @@ async function statsOf($: EngineInterface): Promise<Stats> {
   if (typeof s !== 'object' || s === null) return ZERO
   const o = s as Record<string, unknown>
   const n = (k: keyof Stats) => (typeof o[k] === 'number' ? (o[k] as number) : 0)
-  return { shown: n('shown'), expanded: n('expanded'), reviews: n('reviews'), recalled: n('recalled'), asked: n('asked'), offs: n('offs'), failures: n('failures') }
+  return { shown: n('shown'), expanded: n('expanded'), reviews: n('reviews'), recalled: n('recalled'), asked: n('asked'), offs: n('offs'), failures: n('failures'), fine: n('fine') }
 }
 
 async function bump($: EngineInterface, change: Partial<Stats>) {
@@ -181,8 +219,9 @@ async function consider($: EngineInterface, e: PromptSubmitInput) {
   if ((await $.session.surfaces()).length === 0) return
   const settings = await settingsOf($)
   if (!settings.isOn) return
-  if (current !== null) {
+  if (current !== null || notice !== null) {
     current = null
+    notice = null
     $.ui.invalidate('ui.render')
   }
   const mode = modeOf(e.text)
@@ -202,9 +241,18 @@ async function coach($: EngineInterface, mode: Mode, source: string, ticket: num
   if (hint === null) {
     await bump($, { failures: 1 })
     $.ui.log(`eng-coach: no hint (${r.isAnswered ? 'unreadable reply' : r.reason})`)
+    if (ticket !== latest) return
+    notice = 'miss'
+    $.ui.invalidate('ui.render')
     return
   }
-  if (hint.skip) return
+  if (hint.skip) {
+    await bump($, { fine: 1 })
+    if (ticket !== latest) return
+    notice = 'ok'
+    $.ui.invalidate('ui.render')
+    return
+  }
   const entry: Entry = { id: `${at}-${ticket}`, at, mode, source, text: hint.text, point: hint.point, why: hint.why, cefr: hint.cefr, isShown: false, isExpanded: false, reviews: 0 }
   await $.store.set('log', trim([...(await logOf($)), entry]))
   if (ticket !== latest) return
@@ -224,14 +272,39 @@ async function startReview($: EngineInterface): Promise<string> {
   const due = dueOf(log, await $.clock.now())
   const rest = log.filter(x => !due.includes(x)).sort((a, b) => a.reviews - b.reviews || a.at - b.at)
   const items = [...due, ...rest].slice(0, REVIEW_SIZE)
-  review = { items, at: 0, isRevealed: false, recalled: 0, typed: '' }
+  review = { items, at: 0, isRevealed: false, recalled: 0, typed: '', check: 0, feedback: null }
   $.ui.invalidate('ui.render')
   return `eng-coach: review of ${items.length} (${Math.min(due.length, REVIEW_SIZE)} starred due), above the prompt. Type your version, or press Show.`
 }
 
 function reveal($: EngineInterface, typed: string) {
-  if (review === null) return
-  review = { ...review, isRevealed: true, typed }
+  const r = review
+  if (r === null) return
+  const entry = r.items[r.at]
+  if (typed === '' || entry === undefined) {
+    review = { ...r, isRevealed: true, typed }
+    $.ui.invalidate('ui.render')
+    return
+  }
+  checks += 1
+  const ticket = checks
+  review = { ...r, isRevealed: true, typed, check: ticket, feedback: { kind: 'wait' } }
+  $.ui.invalidate('ui.render')
+  $.clock.after(0, () => void compare($, entry, typed, ticket))
+}
+
+async function compare($: EngineInterface, entry: Entry, typed: string, ticket: number) {
+  await bump($, { asked: 1 })
+  const r = await $.model
+    .complete({ model: MODEL, system: COMPARE_RULES, prompt: `original question:\n${entry.source}\nsuggested:\n${entry.text}\nlearner:\n${typed}`, effort: 'low', maxTokens: 300, timeoutMs: TIMEOUT_MS })
+    .catch((err: unknown) => ({ isAnswered: false as const, reason: String(err) }))
+  const text = r.isAnswered ? parseFeedback(r.text) : null
+  if (text === null) {
+    await bump($, { failures: 1 })
+    $.ui.log(`eng-coach: no feedback (${r.isAnswered ? 'unreadable reply' : r.reason})`)
+  }
+  if (review === null || review.check !== ticket) return
+  review = { ...review, feedback: text === null ? { kind: 'miss' } : { kind: 'done', text } }
   $.ui.invalidate('ui.render')
 }
 
@@ -240,7 +313,7 @@ async function answer($: EngineInterface, isRecalled: boolean) {
   if (r === null) return
   const entry = r.items[r.at]
   const recalled = r.recalled + (isRecalled ? 1 : 0)
-  review = r.at + 1 >= r.items.length ? null : { ...r, at: r.at + 1, isRevealed: false, recalled, typed: '' }
+  review = r.at + 1 >= r.items.length ? null : { ...r, at: r.at + 1, isRevealed: false, recalled, typed: '', check: 0, feedback: null }
   $.ui.invalidate('ui.render')
   if (entry !== undefined) {
     const change: Partial<Entry> = { reviews: entry.reviews + 1 }
@@ -309,6 +382,7 @@ export const register: Register = on => {
         await bump($, { offs: 1 })
       }
       current = null
+      notice = null
       review = null
       text = 'eng-coach: off (/eng on to turn it back on)'
     } else if (verb === 'mode') {
@@ -325,6 +399,7 @@ export const register: Register = on => {
         text = 'eng-coach: no hint yet'
       } else {
         current = last
+        notice = null
         isOpen = false
         text = 'eng-coach: the last hint is back above the prompt'
       }
@@ -334,7 +409,7 @@ export const register: Register = on => {
       const starred = log.filter(x => x.star !== undefined).length
       const due = dueOf(log, await $.clock.now()).length
       const rate = s.shown === 0 ? '-' : `${Math.round((s.expanded / s.shown) * 100)}%`
-      text = `eng-coach: shown ${s.shown} · expanded ${s.expanded} (${rate}) · reviews ${s.reviews}, recalled ${s.recalled} · starred ${starred}, due ${due} · turned off ${s.offs} · model calls ${s.asked}, failed ${s.failures}`
+      text = `eng-coach: shown ${s.shown} · expanded ${s.expanded} (${rate}) · reviews ${s.reviews}, recalled ${s.recalled} · starred ${starred}, due ${due} · turned off ${s.offs} · model calls ${s.asked}, failed ${s.failures} · no change needed ${s.fine}`
     } else if (verb === 'clear') {
       if (arg === 'all') {
         await $.store.delete('log')
@@ -345,6 +420,7 @@ export const register: Register = on => {
         text = `eng-coach: cleared the saved hints, kept ${kept.length} starred (/eng clear all clears those too; the counters stay)`
       }
       current = null
+      notice = null
       review = null
     }
     $.ui.invalidate('ui.render')
@@ -360,7 +436,9 @@ export const register: Register = on => {
       if (entry === undefined) return next(e)
       const below = await next(e)
       const { Box, Button, Input, Text } = $.ui.resolve(e)
-      const rows = barRows([entry.source, r.typed, entry.text, entry.point], e.props.bodyColumns)
+      const f = r.feedback
+      const said = f === null ? '' : f.kind === 'done' ? f.text : f.kind === 'wait' ? WAIT_FEEDBACK : MISS_FEEDBACK
+      const rows = barRows([entry.source, r.typed, entry.text, entry.point, entry.why, said], e.props.bodyColumns)
       return (
         <Box flexDirection="column">
           {below}
@@ -387,6 +465,12 @@ export const register: Register = on => {
                   {r.typed !== '' ? <Text color={DIM}>{`you: ${r.typed}`}</Text> : null}
                   <Text bold>{`→ ${entry.text}`}</Text>
                   <Text color={DIM}>{`${entry.point}  [${CEFR_LABEL[entry.cefr]}]`}</Text>
+                  <Text color={DIM}>{`原因：${entry.why}`}</Text>
+                  {f === null ? null : f.kind === 'done' ? (
+                    <Text wrap="wrap" color={ACCENT}>{`比對：${f.text}`}</Text>
+                  ) : (
+                    <Text wrap="wrap" color={DIM}>{said}</Text>
+                  )}
                   <Box flexDirection="row">
                     <Button key="eng-recalled" plain label="y I had it" hotkey="y" onPress={() => answer($, true)} />
                     <Box marginLeft={2}>
@@ -400,6 +484,41 @@ export const register: Register = on => {
                   <Button key="eng-show" plain label="Show without typing" onPress={() => reveal($, '')} />
                 </Box>
               )}
+            </Box>
+          </Box>
+        </Box>
+      )
+    }
+    const n = notice
+    if (current === null && n !== null) {
+      const below = await next(e)
+      const { Box, Button, Text } = $.ui.resolve(e)
+      const color = n === 'ok' ? GOOD : DIM
+      const message = n === 'ok' ? OK_TEXT : MISS_TEXT
+      return (
+        <Box flexDirection="column">
+          {below}
+          <Box key="eng-frame" flexDirection="row" alignItems="stretch">
+            <Box key="eng-bar" flexDirection="column" flexShrink={0} minWidth={BAR_COLUMNS}>
+              <Box height={0} flexGrow={1} overflow="hidden">
+                <Text color={color}>{Array.from({ length: barRows([message], e.props.bodyColumns) }, () => BAR).join('\n')}</Text>
+              </Box>
+            </Box>
+            <Box key="eng-notice" flexDirection="row" flexGrow={1} flexShrink={1}>
+              {n === 'ok' ? (
+                <Box flexShrink={0} marginRight={1}>
+                  <Text color={GOOD} bold inverse>{' OK '}</Text>
+                </Box>
+              ) : null}
+              <Box flexGrow={1} flexShrink={1}>
+                <Text wrap="wrap" color={DIM}>{message}</Text>
+              </Box>
+              <Box flexShrink={0} marginLeft={2}>
+                <Button key="eng-dismiss" plain label="×" onPress={() => {
+                  notice = null
+                  $.ui.invalidate('ui.render')
+                }} />
+              </Box>
             </Box>
           </Box>
         </Box>
